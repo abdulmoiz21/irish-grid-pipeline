@@ -3,6 +3,7 @@ import subprocess
 import sys
 import psycopg
 
+
 DEFAULT_DSN = "postgresql://grid_user:grid_password@127.0.0.1:5433/irish_grid"
 
 
