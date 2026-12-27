@@ -1,4 +1,4 @@
-import json
+﻿import json
 from datetime import datetime, timezone
 from pathlib import Path
 import pyarrow as pa
@@ -21,8 +21,8 @@ def extract_records(envelope: dict, source_file: str) -> tuple[list[dict], list[
 
     meta = envelope.get("metadata", {})
     fetched_at = parse_iso_utc(meta.get("fetched_at_utc"))
-    payload = envelope.get("payload", {})
-    items = payload.get("data", [])
+    payload = envelope["payload"] if "payload" in envelope else envelope
+    items = payload.get("data", []) if isinstance(payload, dict) else []
 
     if not isinstance(items, list) or not items:
         quarantine_rows.append(
