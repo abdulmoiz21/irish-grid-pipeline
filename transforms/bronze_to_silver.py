@@ -69,6 +69,26 @@ def extract_records(envelope: dict, source_file: str) -> tuple[list[dict], list[
     return valid_rows, quarantine_rows
 
 
+def deduplicate_rows(rows: list[dict]) -> list[dict]:
+    latest_by_window: dict[str, dict] = {}
+
+    for row in rows:
+        key = row["window_start_utc"]
+        current = latest_by_window.get(key)
+
+        if current is None:
+            latest_by_window[key] = row
+            continue
+
+        new_key = (row.get("fetched_at_utc") or "", row.get("source_file") or "")
+        old_key = (current.get("fetched_at_utc") or "", current.get("source_file") or "")
+
+        if new_key >= old_key:
+            latest_by_window[key] = row
+
+    return sorted(latest_by_window.values(), key=lambda r: r["window_start_utc"])
+
+
 def write_silver_parquet(rows: list[dict], out_path: Path) -> None:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     table = pa.Table.from_pylist(rows)
@@ -103,9 +123,13 @@ def main() -> None:
     run_tag = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
     if all_valid:
+        deduped_valid = deduplicate_rows(all_valid)
         silver_path = Path(f"data/silver/carbon_intensity/intensity_{run_tag}.parquet")
-        write_silver_parquet(all_valid, silver_path)
-        print(f"Silver rows: {len(all_valid)} -> {silver_path}")
+        write_silver_parquet(deduped_valid, silver_path)
+        print(
+            f"Silver rows: {len(deduped_valid)} "
+            f"(dropped {len(all_valid) - len(deduped_valid)} duplicates) -> {silver_path}"
+        )
 
     if all_quarantine:
         q_path = Path(f"data/quarantine/carbon_intensity/bad_{run_tag}.jsonl")
