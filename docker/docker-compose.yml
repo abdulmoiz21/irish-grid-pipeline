@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: irish_grid_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: irish_grid
+      POSTGRES_USER: grid_user
+      POSTGRES_PASSWORD: grid_password
+      TZ: UTC
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U grid_user -d irish_grid"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
